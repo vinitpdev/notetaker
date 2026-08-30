@@ -26,6 +26,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, "src"),
+    envDir: resolve(__dirname),
     build: {
       rollupOptions: {
         input: {

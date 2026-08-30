@@ -13,7 +13,7 @@ Thumbs.db
 release
 apps/desktop/dist
 apps/desktop/out
-apps/mobile/dist-android-test
+apps/desktop/squashfs-root
 apps/mobile/.expo
 *.tsbuildinfo
 .vscode/*

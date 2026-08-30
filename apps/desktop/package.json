@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "author": "My Notes",
-  "description": "My Notes desktop app for Windows",
+  "description": "My Notes desktop app",
   "main": "./out/main/index.js",
   "scripts": {
     "predev": "pnpm --filter @notetaker/shared --filter @notetaker/firebase --filter @notetaker/ai build",
@@ -13,7 +13,8 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "dist": "pnpm run build && electron-builder --win",
-    "dist:dir": "pnpm run build && electron-builder --win --dir"
+    "dist:dir": "pnpm run build && electron-builder --win --dir",
+    "dist:linux": "pnpm run build && electron-builder --linux"
   },
   "dependencies": {
     "@blocknote/core": "^0.31.1",
@@ -70,6 +71,19 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "executableName": "mynotes",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Office"
     }
   }
 }
