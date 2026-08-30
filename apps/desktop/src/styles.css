@@ -1,0 +1,228 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", "Iowan Old Style", ui-serif, Georgia, serif;
+  --font-serif: "Fraunces", "Iowan Old Style", ui-serif, Georgia, serif;
+  --color-paper: #f3f0ea;
+  --color-paper-dark: #141416;
+  --color-ink: #1a1820;
+  --color-ink-muted: #9b96a0;
+  --color-accent: #e8a87c;
+  --color-accent-soft: rgba(232, 168, 124, 0.14);
+  --color-sidebar: #f0ebe4;
+  --color-sidebar-dark: #1e1c22;
+  --color-border-soft: rgba(0, 0, 0, 0.08);
+  --color-border-dark: rgba(255, 255, 255, 0.06);
+  --color-surface: #25232b;
+  --color-surface-hover: #2e2b35;
+  --color-ink-bright: #f3f0ea;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink-bright);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  background-color: var(--color-paper-dark);
+  background-image:
+    radial-gradient(1200px 700px at 15% -10%, rgba(232, 168, 124, 0.07), transparent 55%),
+    radial-gradient(900px 600px at 90% 0%, rgba(120, 110, 160, 0.08), transparent 50%),
+    linear-gradient(180deg, #1a1820 0%, #141416 45%, #121214 100%);
+}
+
+.dark body,
+body.dark,
+html.dark body {
+  color: var(--color-ink-bright);
+}
+
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.note-title-input {
+  font-family: var(--font-display) !important;
+}
+
+.app-shell {
+  background: transparent;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.note-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.note-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.note-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.sidebar-panel {
+  background: color-mix(in srgb, var(--color-sidebar-dark) 92%, transparent);
+  border-right: 1px solid var(--color-border-dark);
+  backdrop-filter: blur(20px);
+}
+
+.floating-sheet {
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  border: 1px solid var(--color-border-dark);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(24px);
+}
+
+.tree-row-selected {
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.tree-row-drop {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+
+/* —— BlockNote editorial canvas —— */
+.note-editor-shell,
+.note-editor-shell .bn-container,
+.note-editor-shell .bn-editor,
+.note-editor-shell .ProseMirror {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  overflow: visible !important;
+}
+
+.note-editor-shell .bn-mantine,
+.note-editor-shell .bn-root {
+  --bn-colors-editor-background: transparent !important;
+  --bn-colors-editor-text: #f3f0ea !important;
+  --bn-colors-menu-background: #25232b !important;
+  --bn-colors-menu-text: #f3f0ea !important;
+  --bn-colors-hovered-background: #2e2b35 !important;
+  --bn-colors-selected-background: #e8a87c !important;
+  --bn-colors-selected-text: #1a1820 !important;
+  --bn-colors-border: rgba(255, 255, 255, 0.08) !important;
+  --bn-colors-side-menu: #6e6874 !important;
+  --bn-font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif !important;
+  --bn-border-radius: 10px !important;
+}
+
+.note-editor-shell .bn-editor {
+  padding: 0 !important;
+  min-height: 45vh;
+}
+
+.note-editor-shell .bn-block-outer {
+  margin: 0 !important;
+}
+
+.note-editor-shell .bn-block-content {
+  padding-top: 0.15rem !important;
+  padding-bottom: 0.15rem !important;
+  font-size: 17px !important;
+  line-height: 1.65 !important;
+  letter-spacing: -0.015em !important;
+  color: #f3f0ea !important;
+}
+
+.note-editor-shell .bn-inline-content {
+  font-family: var(--font-sans) !important;
+}
+
+.note-editor-shell [data-content-type="heading"] .bn-inline-content,
+.note-editor-shell .bn-block-content[data-content-type="heading"] {
+  font-family: var(--font-sans) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.03em !important;
+  color: #f3f0ea !important;
+}
+
+.note-editor-shell [data-level="1"] .bn-inline-content {
+  font-size: 1.55rem !important;
+  line-height: 1.25 !important;
+  margin-top: 0.35rem !important;
+}
+
+.note-editor-shell [data-level="2"] .bn-inline-content {
+  font-size: 1.2rem !important;
+  line-height: 1.3 !important;
+  margin-top: 0.85rem !important;
+  margin-bottom: 0.15rem !important;
+}
+
+.note-editor-shell [data-level="3"] .bn-inline-content {
+  font-size: 1.05rem !important;
+  margin-top: 0.6rem !important;
+}
+
+.note-editor-shell .bn-side-menu {
+  opacity: 0.2;
+  transition: opacity 0.15s ease;
+}
+
+.note-editor-shell .bn-editor:hover .bn-side-menu,
+.note-editor-shell .bn-side-menu:hover {
+  opacity: 0.85;
+}
+
+.note-editor-shell .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before,
+.note-editor-shell [data-placeholder]::before {
+  color: #6e6874 !important;
+  font-family: var(--font-sans) !important;
+  font-style: normal !important;
+}
+
+.note-editor-shell .bn-block-content[data-content-type="bulletListItem"],
+.note-editor-shell .bn-block-content[data-content-type="numberedListItem"],
+.note-editor-shell .bn-block-content[data-content-type="checkListItem"] {
+  gap: 0.45rem;
+}
+
+@keyframes pulse-mic {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(232, 168, 124, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(232, 168, 124, 0);
+  }
+}
+
+.mic-recording {
+  animation: pulse-mic 1.6s ease-in-out infinite;
+}

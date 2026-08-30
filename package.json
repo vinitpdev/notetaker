@@ -1,0 +1,38 @@
+{
+  "name": "notetaker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "My Notes — beautiful note-taking with voice-to-organized-notes",
+  "scripts": {
+    "dev": "turbo run dev --filter=@notetaker/desktop",
+    "build": "turbo run build",
+    "build:desktop": "turbo run build --filter=@notetaker/desktop",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "desktop": "pnpm --filter @notetaker/desktop dev",
+    "desktop:build": "pnpm --filter @notetaker/desktop build",
+    "desktop:dist": "pnpm --filter @notetaker/desktop dist",
+    "mobile": "pnpm --filter @notetaker/mobile start",
+    "mobile:ios": "pnpm --filter @notetaker/mobile ios",
+    "mobile:android": "pnpm --filter @notetaker/mobile android"
+  },
+  "devDependencies": {
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.3",
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  },
+  "packageManager": "pnpm@11.1.2",
+  "engines": {
+    "node": ">=20"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild",
+      "electron-winstaller",
+      "@firebase/util",
+      "protobufjs"
+    ]
+  }
+}
