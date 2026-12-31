@@ -23,19 +23,30 @@ const patch = (id, p, extra) =>
   call(`/api/items/notes/${id}`, { method: "PATCH", body: { patch: p, ...extra } });
 
 before(async () => {
-  api = createApi({ APP_PASSWORD: "hunter2", DATA_DIR: dir });
+  // TEST_MONGODB_URI runs the same tests on MongoDB; its database is dropped first.
+  const uri = process.env.TEST_MONGODB_URI;
+  if (uri) {
+    const { MongoClient } = await import("mongodb");
+    const client = await MongoClient.connect(uri);
+    const name = client.db().databaseName;
+    assert.match(name, /test/, "TEST_MONGODB_URI must name a test database");
+    await client.db().dropDatabase();
+    await client.close();
+  }
+  api = await createApi({ APP_PASSWORD: "hunter2", DATA_DIR: dir, MONGODB_URI: uri });
   server = createServer((req, res) => void api.handle(req, res));
   await new Promise((r) => server.listen(0, r));
   base = `http://localhost:${server.address().port}`;
 });
-after(() => {
-  api.close();
+after(async () => {
+  await api.close();
   server.close();
+  server.closeAllConnections();
   rmSync(dir, { recursive: true });
 });
 
-test("refuses to start unprotected", () => {
-  assert.throws(() => createApi({ DATA_DIR: dir }), /APP_PASSWORD/);
+test("refuses to start unprotected", async () => {
+  await assert.rejects(() => createApi({ DATA_DIR: dir }), /APP_PASSWORD/);
 });
 
 test("needs the password for everything but config", async () => {
@@ -75,6 +86,16 @@ test("an edit resent after a lost reply is applied once", async () => {
   assert.deepEqual(await again.json(), { duplicate: true });
   const { items } = await (await call("/api/changes")).json();
   assert.equal(items.find((i) => i.id === "c").doc.title, "Second");
+});
+
+test("simultaneous edits to one note all survive", async () => {
+  const fields = Array.from({ length: 20 }, (_, i) => `f${i}`);
+  const revs = await Promise.all(fields.map(async (f) => (await (await patch("d", { [f]: 1 })).json()).rev));
+  assert.equal(new Set(revs).size, 20);
+  const { rev, items } = await (await call("/api/changes")).json();
+  assert.equal(rev, Math.max(...revs));
+  const { doc } = items.find((i) => i.id === "d");
+  for (const f of fields) assert.equal(doc[f], 1);
 });
 
 test("rejects unknown kinds and non-image uploads, serves images", async () => {

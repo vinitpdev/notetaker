@@ -6,6 +6,8 @@ services:
       - "8080:8080"
     environment:
       APP_PASSWORD: ${APP_PASSWORD:-}
+      # Optional: keep notes in MongoDB instead of the volume below.
+      MONGODB_URI: ${MONGODB_URI:-}
       # Optional: share notes with the desktop and mobile apps through Firebase instead.
       FIREBASE_API_KEY: ${FIREBASE_API_KEY:-}
       FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:-}

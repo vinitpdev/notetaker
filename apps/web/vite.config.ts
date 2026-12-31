@@ -9,8 +9,8 @@ import { createApi } from "./server/api.mjs";
 function devApi(env: Record<string, string>): Plugin {
   return {
     name: "notetaker-dev-api",
-    configureServer(server) {
-      const api = createApi({
+    async configureServer(server) {
+      const api = await createApi({
         ...env,
         DATA_DIR: env.DATA_DIR || resolve(__dirname, ".data"),
         ALLOW_NO_PASSWORD: env.APP_PASSWORD ? "" : "true",

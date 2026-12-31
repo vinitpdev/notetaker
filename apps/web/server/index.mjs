@@ -33,7 +33,7 @@ const CSP = [
 
 let api;
 try {
-  api = createApi(process.env);
+  api = await createApi(process.env);
 } catch (error) {
   console.error(`\n${error.message}\n`);
   process.exit(1);
@@ -80,13 +80,13 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(PORT, () => {
-  console.log(`My Notes is running on port ${PORT} (${api.mode} storage)`);
+  console.log(`My Notes is running on port ${PORT} (${api.storage} storage)`);
 });
 
 for (const signal of ["SIGTERM", "SIGINT"]) {
   process.on(signal, () => {
-    api.close();
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 2000).unref();
+    server.close();
+    setTimeout(() => process.exit(0), 5000).unref();
+    void api.close().finally(() => process.exit(0));
   });
 }

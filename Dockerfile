@@ -12,11 +12,16 @@ COPY packages packages
 COPY apps/web apps/web
 RUN pnpm --filter "@notetaker/web..." build
 
-# The server uses only Node's own modules, so nothing else is needed to run it.
+# The MongoDB driver is the server's only runtime dependency; keep it at the locked version.
+RUN mkdir /server && cd /server && npm init -y >/dev/null \
+  && npm install --omit=dev --no-audit --no-fund \
+    "mongodb@$(node -p "require('/repo/apps/web/node_modules/mongodb/package.json').version")"
+
 FROM node:24-alpine
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /repo/apps/web/package.json ./
+COPY --from=build /server/node_modules ./node_modules
 COPY --from=build /repo/apps/web/server ./server
 COPY --from=build /repo/apps/web/dist ./dist
 RUN mkdir /data && chown node:node /data

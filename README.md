@@ -26,10 +26,22 @@ Voice notes need HTTPS or `localhost`, because browsers only allow the microphon
 | Variable | |
 |---|---|
 | `APP_PASSWORD` | Password for signing in. Required unless Firebase is used. |
+| `MONGODB_URI` | Keep everything, images included, in MongoDB instead of the volume. Include the database name in the address. |
 | `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` | Set these to use Firebase instead, sharing accounts and notes with the desktop and mobile apps. Read at start-up, so no rebuild is needed. |
 | `PORT`, `DATA_DIR` | Default to `8080` and `/data`. |
 
-Pick one storage before you start: notes are not copied between the built-in database and Firebase.
+To use MongoDB, put the settings in a `.env` file next to `docker-compose.yml` (git ignores it), then run
+`docker compose up -d --build`:
+
+```
+APP_PASSWORD='choose-a-long-one'
+MONGODB_URI='mongodb://user:password@host:27017/notetaker?authSource=admin'
+```
+
+Run one copy of the app per database. If the address can't be reached, the app stops and says so in
+`docker compose logs`.
+
+Pick one storage before you start: notes are not copied between SQLite, MongoDB and Firebase.
 
 ### Run it locally
 
@@ -53,7 +65,7 @@ This opens on http://localhost:5173 with no password and keeps its data in `apps
 ## Monorepo layout
 
 ```
-apps/web              Web app and its Node server (React, SQLite or Firebase)
+apps/web              Web app and its Node server (React, SQLite, MongoDB or Firebase)
 apps/desktop          Electron + React shell
 apps/mobile           Expo (React Native) app
 packages/shared       Note types & Zod schemas

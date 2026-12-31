@@ -1,14 +1,12 @@
 /**
- * JSON API for the web app: runtime config, password sign-in, item storage (SQLite),
- * image uploads and a change stream. No dependencies beyond Node itself.
+ * JSON API for the web app: runtime config, password sign-in, item storage,
+ * image uploads and a change stream. Notes live in MongoDB when MONGODB_URI is set,
+ * otherwise in a SQLite file.
  *
  * With FIREBASE_* set, the app talks to Firebase directly and only /config.json is served.
  */
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { pipeline } from "node:stream/promises";
 
 const KINDS = new Set(["notes", "folders", "habits", "checkins"]);
 const ID = /^[\w-]{1,128}$/;
@@ -80,71 +78,17 @@ export function firebaseConfigFromEnv(env) {
   return complete ? config : null;
 }
 
-function openStorage(dataDir) {
-  const filesDir = join(dataDir, "files");
-  mkdirSync(filesDir, { recursive: true });
-
-  const db = new DatabaseSync(join(dataDir, "notes.db"));
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 5000;
-    CREATE TABLE IF NOT EXISTS items (
-      kind TEXT NOT NULL,
-      id   TEXT NOT NULL,
-      rev  INTEGER NOT NULL,
-      doc  TEXT NOT NULL,
-      PRIMARY KEY (kind, id)
-    );
-    CREATE INDEX IF NOT EXISTS items_rev ON items (rev);
-    -- Edits already applied, so one resent after a lost reply is recognised.
-    CREATE TABLE IF NOT EXISTS writes (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
-  `);
-
-  const secretPath = join(dataDir, "session.key");
-  if (!existsSync(secretPath)) writeFileSync(secretPath, randomBytes(32), { mode: 0o600 });
-  const secret = readFileSync(secretPath);
-
-  const maxRev = db.prepare("SELECT COALESCE(MAX(rev), 0) AS rev FROM items");
-  const since = db.prepare("SELECT kind, id, rev, doc FROM items WHERE rev > ? ORDER BY rev");
-  const one = db.prepare("SELECT doc FROM items WHERE kind = ? AND id = ?");
-  const upsert = db.prepare(`
-    INSERT INTO items (kind, id, rev, doc) VALUES (?, ?, ?, ?)
-    ON CONFLICT (kind, id) DO UPDATE SET rev = excluded.rev, doc = excluded.doc
-  `);
-
-  const seen = db.prepare("SELECT 1 FROM writes WHERE id = ?");
-  const remember = db.prepare("INSERT OR IGNORE INTO writes (id, at) VALUES (?, ?)");
-  db.prepare("DELETE FROM writes WHERE at < ?").run(Date.now() - 90 * 86_400_000);
-
-  return {
-    applied: (id) => Boolean(seen.get(id)),
-    filesDir,
-    secret,
-    close: () => db.close(),
-    rev: () => maxRev.get().rev,
-    changes: (rev) =>
-      since.all(rev).map((r) => ({ kind: r.kind, id: r.id, rev: r.rev, doc: JSON.parse(r.doc) })),
-    get: (kind, id) => {
-      const row = one.get(kind, id);
-      return row ? JSON.parse(row.doc) : null;
-    },
-    put: (kind, id, doc, writeId) => {
-      const rev = maxRev.get().rev + 1;
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        upsert.run(kind, id, rev, JSON.stringify(doc));
-        if (writeId) remember.run(writeId, Date.now());
-        db.exec("COMMIT");
-      } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-      }
-      return rev;
-    },
-  };
+async function openStorage(env) {
+  // Loaded on demand: SQLite users don't need the MongoDB driver, and the reverse.
+  if (env.MONGODB_URI) {
+    const { openMongoStorage } = await import("./mongoStorage.mjs");
+    return openMongoStorage(env.MONGODB_URI);
+  }
+  const { openSqliteStorage } = await import("./sqliteStorage.mjs");
+  return openSqliteStorage(env.DATA_DIR || "./data");
 }
 
-export function createApi(env) {
+export async function createApi(env) {
   const firebase = firebaseConfigFromEnv(env);
   const password = env.APP_PASSWORD || "";
   const open = !password && env.ALLOW_NO_PASSWORD === "true";
@@ -155,7 +99,16 @@ export function createApi(env) {
     );
   }
 
-  const store = firebase ? null : openStorage(env.DATA_DIR || "./data");
+  const store = firebase ? null : await openStorage(env);
+
+  // One edit at a time, so reading an item and saving the merged result can't interleave.
+  let queue = Promise.resolve();
+  const inTurn = (fn) => {
+    const result = queue.then(fn);
+    queue = result.catch(() => undefined);
+    return result;
+  };
+
   const streams = new Set();
   const heartbeat = setInterval(() => {
     for (const res of streams) res.write(": ping\n\n");
@@ -227,7 +180,7 @@ export function createApi(env) {
 
     if (path === "/api/changes" && method === "GET") {
       const rev = Number(url.searchParams.get("since")) || 0;
-      return send(res, 200, { rev: store.rev(), items: store.changes(rev) });
+      return send(res, 200, { rev: store.rev(), items: await store.changes(rev) });
     }
 
     if (path === "/api/events" && method === "GET") {
@@ -253,15 +206,17 @@ export function createApi(env) {
       if (writeId !== undefined && !(typeof writeId === "string" && ID.test(writeId))) {
         throw new HttpError(400, "Bad write id");
       }
-      if (writeId && store.applied(writeId)) return send(res, 200, { duplicate: true });
-      const current = store.get(kind, id);
-      // A replayed edit was queued before the page closed; never let it undo newer work.
-      if (replay && current && new Date(current.updatedAt) > new Date(patch.updatedAt)) {
-        throw new HttpError(409, "A newer version exists");
-      }
-      const rev = store.put(kind, id, { ...current, ...patch, id }, writeId);
-      for (const stream of streams) stream.write(`data: ${rev}\n\n`);
-      return send(res, 200, { rev });
+      const result = await inTurn(async () => {
+        if (writeId && (await store.applied(writeId))) return { duplicate: true };
+        const current = await store.get(kind, id);
+        // A replayed edit was queued before the page closed; never let it undo newer work.
+        if (replay && current && new Date(current.updatedAt) > new Date(patch.updatedAt)) {
+          throw new HttpError(409, "A newer version exists");
+        }
+        return { rev: await store.put(kind, id, { ...current, ...patch, id }, writeId) };
+      });
+      if (result.rev) for (const stream of streams) stream.write(`data: ${result.rev}\n\n`);
+      return send(res, 200, result);
     }
 
     if (path === "/api/files" && method === "POST") {
@@ -269,22 +224,21 @@ export function createApi(env) {
       if (!ext) throw new HttpError(415, "Only PNG, JPEG, GIF and WebP images can be added.");
       const body = await readBody(req, MAX_IMAGE);
       const name = `${randomUUID()}.${ext}`;
-      await writeFile(join(store.filesDir, name), body);
+      await store.saveFile(name, body);
       return send(res, 200, { url: `/files/${name}` });
     }
 
     const file = path.match(/^\/files\/([\w-]+)\.(\w+)$/);
     if (file && method === "GET" && EXT_TYPES[file[2]]) {
-      const full = join(store.filesDir, `${file[1]}.${file[2]}`);
-      const info = await stat(full).catch(() => null);
-      if (!info) throw new HttpError(404, "Not found");
+      const found = await store.openFile(`${file[1]}.${file[2]}`);
+      if (!found) throw new HttpError(404, "Not found");
       res.writeHead(200, {
         "Content-Type": EXT_TYPES[file[2]],
-        "Content-Length": info.size,
+        "Content-Length": found.size,
         "Cache-Control": "private, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
       });
-      createReadStream(full).pipe(res);
+      await pipeline(found.stream(), res).catch(() => res.destroy());
       return;
     }
 
@@ -292,7 +246,7 @@ export function createApi(env) {
   }
 
   return {
-    mode: firebase ? "firebase" : "server",
+    storage: firebase ? "Firebase" : store.name,
     /** Resolves to false when the request is not an API request. */
     async handle(req, res) {
       const url = new URL(req.url, "http://localhost");
@@ -308,10 +262,11 @@ export function createApi(env) {
       }
       return true;
     },
-    close() {
+    async close() {
       clearInterval(heartbeat);
       for (const res of streams) res.end();
-      store?.close();
+      await queue;
+      await store?.close();
     },
   };
 }
