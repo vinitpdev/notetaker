@@ -27,6 +27,10 @@ export type NoteContent = z.infer<typeof NoteContentSchema>;
 export const ThemeSchema = z.enum(["light", "dark", "system"]);
 export type Theme = z.infer<typeof ThemeSchema>;
 
+/** PARA: which kind of space a top-level folder is. Archive is a state, not a kind. */
+export const ParaSchema = z.enum(["project", "area", "resource"]);
+export type Para = z.infer<typeof ParaSchema>;
+
 export const FolderSchema = z.object({
   id: z.string(),
   userId: z.string(),
@@ -35,6 +39,15 @@ export const FolderSchema = z.object({
   createdAt: z.union([z.string(), z.date(), z.number()]),
   updatedAt: z.union([z.string(), z.date(), z.number()]),
   isDeleted: z.boolean().default(false),
+  /** Set on top-level folders; nested folders inherit it from their root. */
+  para: ParaSchema.nullish(),
+  icon: z.string().nullish(),
+  /** What "done" looks like for a project, or the standard to keep for an area. */
+  goal: z.string().nullish(),
+  /** Local calendar day YYYY-MM-DD */
+  dueDate: z.string().nullish(),
+  /** ISO timestamp; null/missing = active. `para` is kept so restoring is lossless. */
+  archivedAt: z.string().nullish(),
 });
 
 export type Folder = z.infer<typeof FolderSchema>;
@@ -50,7 +63,22 @@ export const NoteSchema = z.object({
   createdAt: z.union([z.string(), z.date(), z.number()]),
   updatedAt: z.union([z.string(), z.date(), z.number()]),
   isDeleted: z.boolean().default(false),
+  pinned: z.boolean().nullish(),
+  /** ISO timestamp; null/missing = active. */
+  archivedAt: z.string().nullish(),
+  /** The note's gist in the author's own words (last layer of distilling). */
+  summary: z.string().nullish(),
+  /** Set on daily notes: local calendar day YYYY-MM-DD */
+  dailyDate: z.string().nullish(),
 });
+
+/** Optional metadata that can be created or patched alongside the core fields. */
+export type NoteMeta = Partial<
+  Pick<z.infer<typeof NoteSchema>, "pinned" | "archivedAt" | "summary" | "dailyDate">
+>;
+export type FolderMeta = Partial<
+  Pick<Folder, "para" | "icon" | "goal" | "dueDate" | "archivedAt">
+>;
 
 export type Note = z.infer<typeof NoteSchema>;
 
@@ -128,8 +156,15 @@ export function notePreviewText(content: NoteContent, maxLen = 120): string {
   const walk = (blocks: NoteContent) => {
     for (const block of blocks) {
       if (Array.isArray(block.content)) {
-        for (const inline of block.content as Array<{ text?: string }>) {
+        for (const inline of block.content as Array<{
+          text?: string;
+          content?: Array<{ text?: string }>;
+        }>) {
           if (typeof inline?.text === "string") parts.push(inline.text);
+          // Links nest their text one level down.
+          else if (Array.isArray(inline?.content)) {
+            for (const t of inline.content) if (typeof t?.text === "string") parts.push(t.text);
+          }
         }
       }
       if (block.children?.length) walk(block.children as NoteContent);

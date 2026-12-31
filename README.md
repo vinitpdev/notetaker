@@ -1,8 +1,46 @@
 # My Notes
 
-Beautiful note-taking apps for Windows (Electron) and mobile (Expo). Write rich notes, paste images, and turn speech into organized notes via OpenRouter. Cloud sync uses Firebase so desktop and mobile share the same data and packages.
+A second brain you'll want to open every day: a web app organised with Tiago Forte's PARA method, plus Windows (Electron) and mobile (Expo) apps. Write rich notes, paste images, and turn speech into organized notes via OpenRouter. Cloud sync uses Firebase so desktop and mobile share the same data and packages.
 
-## Features
+## Web app
+
+| Step | In the app |
+|---|---|
+| **Capture** | Type into Home, press `Ctrl/⌘ K` from anywhere, or record a voice note. It all lands in the Inbox. |
+| **Organize** | *Sort* takes the Inbox one note at a time and asks where it will be useful: a Project, Area or Resource. Finished things go to the Archive. |
+| **Distill** | Bold, then highlight, then write a one-line summary. The highlighter button shows only what you marked. |
+| **Express** | Open tasks in project notes become *Next steps* on Home. `@` links notes together; download as Markdown or print to PDF. |
+
+The *Weekly review* walks through the Inbox, your projects, and one note worth distilling.
+
+### Deploy with Docker
+
+```bash
+APP_PASSWORD='choose-a-long-one' docker compose up -d --build
+```
+
+Open http://localhost:8080. Notes and images live in the `notes-data` volume; back that up.
+To put it on the internet, run it behind a proxy that adds HTTPS (Caddy, Traefik, nginx, or your host's own).
+Voice notes need HTTPS or `localhost`, because browsers only allow the microphone there.
+
+| Variable | |
+|---|---|
+| `APP_PASSWORD` | Password for signing in. Required unless Firebase is used. |
+| `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` | Set these to use Firebase instead, sharing accounts and notes with the desktop and mobile apps. Read at start-up, so no rebuild is needed. |
+| `PORT`, `DATA_DIR` | Default to `8080` and `/data`. |
+
+Pick one storage before you start: notes are not copied between the built-in database and Firebase.
+
+### Run it locally
+
+```bash
+pnpm install
+pnpm web
+```
+
+This opens on http://localhost:5173 with no password and keeps its data in `apps/web/.data`.
+
+## Desktop and mobile features
 
 - Distraction-free BlockNote editor on desktop (slash commands, headings, lists, checklists)
 - Image paste / drag-and-drop (uploads to Firebase Storage when signed in)
@@ -15,6 +53,7 @@ Beautiful note-taking apps for Windows (Electron) and mobile (Expo). Write rich 
 ## Monorepo layout
 
 ```
+apps/web              Web app and its Node server (React, SQLite or Firebase)
 apps/desktop          Electron + React shell
 apps/mobile           Expo (React Native) app
 packages/shared       Note types & Zod schemas

@@ -11,7 +11,7 @@ import {
   type Unsubscribe,
   type Timestamp,
 } from "firebase/firestore";
-import type { Note, NoteContent } from "@notetaker/shared";
+import type { Note, NoteContent, NoteMeta } from "@notetaker/shared";
 import { compareNotes, emptyNoteContent, newId } from "@notetaker/shared";
 import { getFirebaseDb } from "./config.js";
 
@@ -50,6 +50,10 @@ function mapNote(id: string, data: Record<string, unknown>): Note {
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
     isDeleted: Boolean(data.isDeleted),
+    pinned: Boolean(data.pinned),
+    archivedAt: typeof data.archivedAt === "string" ? data.archivedAt : null,
+    summary: typeof data.summary === "string" ? data.summary : null,
+    dailyDate: typeof data.dailyDate === "string" ? data.dailyDate : null,
   };
 }
 
@@ -80,10 +84,12 @@ export async function createNote(
     folderId?: string | null;
     id?: string;
     sortOrder?: number;
+    meta?: NoteMeta;
   },
 ): Promise<string> {
   const id = opts?.id ?? newId();
   await setDoc(doc(getFirebaseDb(), NOTES, id), {
+    ...jsonClone(opts?.meta ?? {}),
     userId,
     title: opts?.title ?? "Untitled",
     content: jsonClone(opts?.content ?? emptyNoteContent()),
@@ -104,7 +110,7 @@ export async function updateNote(
     folderId?: string | null;
     sortOrder?: number;
     isDeleted?: boolean;
-  },
+  } & NoteMeta,
 ): Promise<void> {
   const cleanPatch = jsonClone(patch);
   await updateDoc(doc(getFirebaseDb(), NOTES, noteId), {

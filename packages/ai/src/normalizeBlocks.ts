@@ -8,7 +8,38 @@ const ALLOWED_TYPES = new Set([
   "checkListItem",
 ]);
 
+/** Native BlockNote blocks that are kept exactly as stored (media, tables, code…). */
+const PASSTHROUGH_TYPES = new Set([
+  "quote",
+  "codeBlock",
+  "table",
+  "image",
+  "video",
+  "audio",
+  "file",
+]);
+
+type LinkInline = { type: "link"; href: string; content: Inline[] };
 type Inline = { type: "text"; text: string; styles: Record<string, unknown> };
+
+/** Text nodes plus links; flattening links to text would lose them on the next save. */
+function asInlineNodes(content: unknown): Array<Inline | LinkInline> {
+  if (!Array.isArray(content)) return asTextNodes(content);
+  return content.flatMap((item): Array<Inline | LinkInline> => {
+    const link = item as { type?: unknown; href?: unknown; content?: unknown } | null;
+    if (link && typeof link === "object" && link.type === "link" && typeof link.href === "string") {
+      const inner = asTextNodes(link.content);
+      return inner.length ? [{ type: "link", href: link.href, content: inner }] : [];
+    }
+    return asTextNodes([item]);
+  });
+}
+
+function plainText(content: unknown): string {
+  return asInlineNodes(content)
+    .map((n) => (n.type === "link" ? n.content.map((t) => t.text).join("") : n.text))
+    .join("");
+}
 
 function asTextNodes(content: unknown): Inline[] {
   if (typeof content === "string") {
@@ -48,6 +79,11 @@ function defaultProps(type: string, props?: Record<string, unknown>) {
     textColor: "default",
     backgroundColor: "default",
     textAlignment: "left",
+    ...Object.fromEntries(
+      ["textColor", "backgroundColor", "textAlignment"]
+        .filter((key) => typeof props?.[key] === "string")
+        .map((key) => [key, props![key]]),
+    ),
   };
 
   if (type === "heading") {
@@ -83,9 +119,16 @@ function normalizeBlock(raw: unknown): NoteBlock | null {
       props: { ...(obj.props as object), level },
     });
   }
+  if (PASSTHROUGH_TYPES.has(type)) {
+    return {
+      ...(obj as NoteBlock),
+      id: typeof obj.id === "string" && obj.id ? obj.id : newId(),
+      type,
+    };
+  }
   if (!ALLOWED_TYPES.has(type)) type = "paragraph";
 
-  const textNodes = asTextNodes(obj.content);
+  const textNodes = asInlineNodes(obj.content);
   if (textNodes.length === 0 && type !== "paragraph") {
     // Skip empty non-paragraph blocks
     return null;
@@ -151,9 +194,7 @@ export function structuredNoteToMarkdown(note: StructuredNote): string {
 
   const walk = (blocks: NoteContent, depth = 0) => {
     for (const block of blocks) {
-      const text = asTextNodes(block.content)
-        .map((t) => t.text)
-        .join("");
+      const text = plainText(block.content);
       const indent = "  ".repeat(depth);
 
       switch (block.type) {

@@ -9,6 +9,8 @@
     "build:desktop": "turbo run build --filter=@notetaker/desktop",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
+    "web": "pnpm --filter @notetaker/web dev",
+    "web:build": "turbo run build --filter=@notetaker/web",
     "desktop": "pnpm --filter @notetaker/desktop dev",
     "desktop:build": "pnpm --filter @notetaker/desktop build",
     "desktop:dist": "pnpm --filter @notetaker/desktop dist",

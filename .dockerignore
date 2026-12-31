@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/out
+**/release
+**/.turbo
+**/.data
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+.git
+apps/desktop
+apps/mobile

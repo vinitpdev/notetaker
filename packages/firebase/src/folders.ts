@@ -10,7 +10,7 @@ import {
   type Unsubscribe,
   type Timestamp,
 } from "firebase/firestore";
-import type { Folder } from "@notetaker/shared";
+import type { Folder, FolderMeta, Para } from "@notetaker/shared";
 import { newId } from "@notetaker/shared";
 import { getFirebaseDb } from "./config.js";
 
@@ -34,15 +34,23 @@ function mapFolder(id: string, data: Record<string, unknown>): Folder {
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
     isDeleted: Boolean(data.isDeleted),
+    para: (["project", "area", "resource"] as unknown[]).includes(data.para)
+      ? (data.para as Para)
+      : null,
+    icon: typeof data.icon === "string" ? data.icon : null,
+    goal: typeof data.goal === "string" ? data.goal : null,
+    dueDate: typeof data.dueDate === "string" ? data.dueDate : null,
+    archivedAt: typeof data.archivedAt === "string" ? data.archivedAt : null,
   };
 }
 
 export async function createFolder(
   userId: string,
-  opts?: { name?: string; parentId?: string | null; id?: string },
+  opts?: { name?: string; parentId?: string | null; id?: string; meta?: FolderMeta },
 ): Promise<string> {
   const id = opts?.id ?? newId();
   await setDoc(doc(getFirebaseDb(), FOLDERS, id), {
+    ...(JSON.parse(JSON.stringify(opts?.meta ?? {})) as FolderMeta),
     userId,
     name: opts?.name ?? "New folder",
     parentId: opts?.parentId ?? null,
@@ -55,7 +63,7 @@ export async function createFolder(
 
 export async function updateFolder(
   folderId: string,
-  patch: { name?: string; parentId?: string | null; isDeleted?: boolean },
+  patch: { name?: string; parentId?: string | null; isDeleted?: boolean } & FolderMeta,
 ): Promise<void> {
   await updateDoc(doc(getFirebaseDb(), FOLDERS, folderId), {
     ...patch,

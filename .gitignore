@@ -18,3 +18,4 @@ apps/mobile/.expo
 *.tsbuildinfo
 .vscode/*
 !.vscode/extensions.json
+apps/web/.data

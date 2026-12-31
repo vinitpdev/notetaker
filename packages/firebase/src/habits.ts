@@ -6,6 +6,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  setDoc,
   serverTimestamp,
   updateDoc,
   where,
@@ -57,12 +58,16 @@ function mapCheckIn(id: string, data: Record<string, unknown>): HabitCheckIn {
 export async function createHabit(
   userId: string,
   opts: {
+    /** Client-generated id, so optimistic UI and the stored doc agree. */
+    id?: string;
     name: string;
     cadence: HabitCadence;
     weekdays?: Weekday[];
   },
 ): Promise<string> {
-  const ref = await addDoc(collection(getFirebaseDb(), HABITS), {
+  const habits = collection(getFirebaseDb(), HABITS);
+  const ref = opts.id ? doc(habits, opts.id) : doc(habits);
+  await setDoc(ref, {
     userId,
     name: opts.name.trim() || "Untitled habit",
     cadence: opts.cadence,
